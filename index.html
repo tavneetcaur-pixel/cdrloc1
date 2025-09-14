@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CDR Location Plotter</title>
+    <style>
+        /* Set the size of the map container */
+        #map {
+            height: 100vh;
+            width: 100vw;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <script>
+        // Data for the CDR locations (latitude, longitude, timestamp)
+        // This is a dummy dataset. Replace with your actual CDR data.
+        const locations = [
+            { lat: 28.5355, lng: 77.3910, time: '8:00 AM' }, // Noida
+            { lat: 28.6139, lng: 77.2090, time: '9:30 AM' }, // New Delhi
+            { lat: 28.5355, lng: 77.3910, time: '11:00 AM' }, // Back to Noida (repeated)
+            { lat: 28.6139, lng: 77.2090, time: '1:00 PM' }, // Back to New Delhi (repeated)
+            { lat: 28.7041, lng: 77.1025, time: '3:00 PM' }, // Delhi
+            { lat: 28.5355, lng: 77.3910, time: '5:00 PM' }, // Back to Noida (repeated)
+        ];
+
+        let map;
+        let markers = [];
+        let polyline;
+        let offset = 0.00005; // Small offset value for repeated markers
+
+        function initMap() {
+            // Initialize the map centered on the first location
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 12,
+                center: locations[0],
+            });
+
+            plotLocations();
+        }
+
+        function plotLocations() {
+            const path = [];
+            const processedLocations = new Map();
+
+            // Iterate over each location to create markers and the path
+            locations.forEach((loc, index) => {
+                let position = { lat: loc.lat, lng: loc.lng };
+
+                // Handle repeated locations by slightly offsetting the marker
+                const key = `${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`;
+                if (processedLocations.has(key)) {
+                    // Check how many times this location has appeared
+                    const count = processedLocations.get(key);
+                    position.lat += count * offset;
+                    position.lng += count * offset;
+                    processedLocations.set(key, count + 1);
+                } else {
+                    processedLocations.set(key, 1);
+                }
+
+                // Create the marker with a label for the step number
+                const marker = new google.maps.Marker({
+                    position: position,
+                    map: map,
+                    label: `${index + 1}`,
+                    title: `Location ${index + 1}\nTime: ${loc.time}`
+                });
+
+                markers.push(marker);
+                path.push(position);
+            });
+
+            // Create a polyline to draw the travel route
+            polyline = new google.maps.Polyline({
+                path: path,
+                geodesic: true,
+                strokeColor: '#FF0000', // Red color
+                strokeOpacity: 1.0,
+                strokeWeight: 2,
+                map: map,
+            });
+
+            // Draw arrows on the polyline
+            drawArrows(path);
+
+            // Fit the map view to include all markers
+            const bounds = new google.maps.LatLngBounds();
+            markers.forEach(marker => bounds.extend(marker.getPosition()));
+            map.fitBounds(bounds);
+        }
+
+        function drawArrows(path) {
+            if (path.length < 2) return;
+
+            // Iterate through the path to place arrows
+            for (let i = 0; i < path.length - 1; i++) {
+                const start = path[i];
+                const end = path[i + 1];
+
+                // Calculate the midpoint of the segment
+                const midPoint = new google.maps.LatLng(
+                    (start.lat + end.lat) / 2,
+                    (start.lng + end.lng) / 2
+                );
+
+                // Calculate the heading/bearing for the arrow direction
+                const heading = google.maps.geometry.spherical.computeHeading(
+                    new google.maps.LatLng(start.lat, start.lng),
+                    new google.maps.LatLng(end.lat, end.lng)
+                );
+
+                // Create a marker with a custom arrow icon
+                const arrowIcon = {
+                    path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+                    scale: 4,
+                    strokeColor: '#0000FF', // Blue color
+                    fillColor: '#0000FF',
+                    fillOpacity: 1,
+                    rotation: heading, // Rotate the arrow to face the direction of travel
+                };
+
+                new google.maps.Marker({
+                    position: midPoint,
+                    icon: arrowIcon,
+                    map: map,
+                });
+            }
+        }
+    </script>
+
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBLVYdfU484tdZ3XeaaUnY45uP_ctAmQ3M&callback=initMap&libraries=geometry"></script>
+
+</body>
+</html>
